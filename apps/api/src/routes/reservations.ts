@@ -1,7 +1,5 @@
-import { Router, type NextFunction, type Request, type Response } from "express";
-import { z } from "zod";
+import { Router } from "express";
 import {
-  ServiceError,
   cancelReservation,
   cancelReservationSchema,
   createReservation,
@@ -9,29 +7,8 @@ import {
   listReservations,
   listReservationsSchema,
   listRooms,
-  type ServiceErrorCode,
 } from "../services/reservationService";
-
-const STATUS_BY_CODE: Record<ServiceErrorCode, number> = {
-  NOT_FOUND: 404,
-  FORBIDDEN: 403,
-  CONFLICT: 409,
-};
-
-// Express 4는 async 핸들러의 에러를 잡지 못하므로 감싸서 에러 응답으로 변환한다.
-const handle =
-  (fn: (req: Request, res: Response) => Promise<void>) => (req: Request, res: Response, _next: NextFunction) => {
-    fn(req, res).catch((e: unknown) => {
-      if (e instanceof z.ZodError) {
-        res.status(400).json({ error: "INVALID", details: z.flattenError(e) });
-      } else if (e instanceof ServiceError) {
-        res.status(STATUS_BY_CODE[e.code]).json({ error: e.code, message: e.message });
-      } else {
-        console.error("예상하지 못한 오류", e);
-        res.status(500).json({ error: "INTERNAL" });
-      }
-    });
-  };
+import { handle } from "./http";
 
 export const reservationsRouter = Router();
 
