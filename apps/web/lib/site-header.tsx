@@ -10,6 +10,7 @@ export async function SiteHeader() {
   return (
     <nav className="flex items-center gap-1 text-sm">
       <NavLink href="/">현황</NavLink>
+      <NavLink href="/chat">채팅</NavLink>
       <NavLink href="/my">내 예약</NavLink>
       {user.isAdmin && <NavLink href="/approvals">승인</NavLink>}
       <form action={logout}>

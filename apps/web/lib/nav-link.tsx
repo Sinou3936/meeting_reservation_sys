@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export function NavLink({ href, children }: { href: "/" | "/my" | "/approvals"; children: React.ReactNode }) {
+export function NavLink({ href, children }: { href: "/" | "/chat" | "/my" | "/approvals"; children: React.ReactNode }) {
   const active = usePathname() === href;
   return (
     <Link

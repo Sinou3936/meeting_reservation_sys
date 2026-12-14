@@ -54,7 +54,7 @@ async function Board({ searchParams }: { searchParams: PageProps<"/">["searchPar
 
   return (
     <>
-      <PageTitle title={formatDay(start)} note="예약은 Slack에서 예약 봇을 멘션해 말하면 됩니다. 예) 내일 2시부터 1시간 회의실 A" />
+      <PageTitle title={formatDay(start)} note="예약은 채팅 화면이나 Slack 예약 봇에게 말하면 됩니다. 예) 내일 2시부터 1시간 회의실 A" />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Link href={`/?date=${shiftDate(date, -1)}`} className={dayLink}>
