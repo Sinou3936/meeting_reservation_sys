@@ -1,11 +1,13 @@
 import express from "express";
 import { agentRouter } from "./routes/agent";
 import { reservationsRouter } from "./routes/reservations";
+import { usersRouter } from "./routes/users";
 
 const app = express();
 app.use(express.json());
 app.use(reservationsRouter);
 app.use(agentRouter);
+app.use(usersRouter);
 
 // 상태 확인용 엔드포인트
 app.get("/health", (_req, res) => {
