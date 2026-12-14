@@ -2,7 +2,10 @@
   "name": "meeting-reservation-sys",
   "version": "1.0.0",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev:api": "npm run dev -w @app/api",
     "dev:slack": "npm run dev -w @app/slack",
@@ -13,6 +16,7 @@
   },
   "devDependencies": {
     "@types/node": "latest",
+    "dotenv-cli": "^11.1.0",
     "tsx": "latest",
     "typescript": "latest"
   }
