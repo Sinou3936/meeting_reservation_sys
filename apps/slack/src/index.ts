@@ -5,6 +5,7 @@ import {
   chat,
   checkIn,
   confirmAction,
+  createLoginLink,
   ensureUser,
   rejectAction,
   rejectApproval,
@@ -27,6 +28,9 @@ const ACTION_REJECT = "agent_reject";
 const escapeMrkdwn = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const KIND_LABEL = { create: "예약 요청", cancel: "예약 취소" } as const;
+
+// "@봇 웹"처럼 이 단어만 보낸 경우에 웹 로그인 링크를 준다
+const WEB_LOGIN_COMMAND = /^(웹|web|로그인)$/i;
 
 // 에이전트 답변과, 사용자 확인이 필요한 동작마다 확인/거절 버튼을 붙인 메시지를 만든다
 function buildReplyBlocks(reply: string, pending: PendingItem[]): types.KnownBlock[] {
@@ -96,6 +100,21 @@ async function processMessage(params: {
     client.chat.postMessage({ channel, thread_ts: threadTs, text: replyText, blocks });
 
   try {
+    // 웹 로그인 링크 요청은 에이전트에 보내지 않는다
+    if (WEB_LOGIN_COMMAND.test(text)) {
+      const link = await createLoginLink(slackUserId);
+      // 링크를 가진 사람은 누구나 로그인할 수 있으므로 채널이 아닌 본인 DM으로만 보낸다
+      await client.chat.postMessage({
+        channel: slackUserId,
+        text: `<${link.url}|회의실 예약 웹 열기>\n${link.expiresInMinutes}분 안에 한 번만 사용할 수 있습니다. 다른 사람에게 전달하지 마세요.`,
+        unfurl_links: false,
+        unfurl_media: false,
+      });
+      await reply("웹 로그인 링크를 DM으로 보냈습니다.");
+      activeThreads.add(threadKey(channel, threadTs));
+      return;
+    }
+
     const user = await ensureUser(slackUserId);
     // 같은 스레드는 같은 대화로 이어진다
     const result = await chat({ conversationId: threadKey(channel, threadTs), userId: user.id, message: text });
@@ -118,7 +137,7 @@ app.event("app_mention", async ({ event, client, logger }) => {
     await client.chat.postMessage({
       channel: event.channel,
       thread_ts: threadTs,
-      text: "무엇을 도와드릴까요? 예) 내일 오후 2시부터 3시까지 회의실 A 예약해줘",
+      text: "무엇을 도와드릴까요? 예) 내일 오후 2시부터 3시까지 회의실 A 예약해줘\n웹에서 보려면 '웹'이라고 보내 주세요.",
     });
     return;
   }

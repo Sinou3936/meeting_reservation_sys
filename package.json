@@ -12,7 +12,7 @@
     "dev:web": "npm run dev -w @app/web",
     "db:generate": "npm run generate -w @app/db",
     "db:migrate": "npm run migrate -w @app/db",
-    "typecheck": "tsc --noEmit -p apps/api && tsc --noEmit -p apps/slack"
+    "typecheck": "tsc --noEmit -p apps/api && tsc --noEmit -p apps/slack && npm run typecheck -w @app/web"
   },
   "devDependencies": {
     "@types/node": "latest",
