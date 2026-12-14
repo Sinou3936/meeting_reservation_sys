@@ -1,4 +1,4 @@
-import { prisma, Prisma, ReservationStatus } from "@app/db";
+import { prisma, ApprovalStatus, Prisma, ReservationStatus } from "@app/db";
 import { z } from "zod";
 
 // 방 시간대를 점유하는 상태. 취소/노쇼는 방을 점유하지 않는다.
@@ -160,6 +160,12 @@ export function cancelReservation(input: CancelReservationInput) {
       data: { status: ReservationStatus.CANCELLED },
     });
     if (count === 0) throw new ServiceError("CONFLICT", "이미 취소되었거나 종료된 예약입니다.");
+
+    // 승인 대기 중에 신청자가 취소했다면 관리자가 더 이상 처리할 수 없도록 승인 요청을 닫는다
+    await tx.approvalRequest.updateMany({
+      where: { reservationId, status: ApprovalStatus.PENDING },
+      data: { status: ApprovalStatus.REJECTED, decidedBy: "requester-cancel", decidedAt: new Date() },
+    });
 
     return tx.reservation.findUniqueOrThrow({ where: { id: reservationId } });
   });

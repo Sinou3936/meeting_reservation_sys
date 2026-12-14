@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { runAgent } from "../agent/agent";
 import { executePending, takePending } from "../agent/pendingActions";
+import { notifyApprovalRequested } from "../services/slackNotifier";
 import { handle } from "./http";
 
 const chatSchema = z.object({
@@ -32,6 +33,8 @@ agentRouter.post(
     const { actionId, userId } = decisionSchema.parse(req.body);
     const action = takePending(actionId, userId);
     const result = await executePending(action);
+    // 새 예약이 신청되면 관리자에게 승인 요청을 보낸다 (응답을 기다리지 않는다)
+    if (action.kind === "create") void notifyApprovalRequested(result.id);
     res.json({ status: "executed", kind: action.kind, summary: action.summary, result });
   }),
 );

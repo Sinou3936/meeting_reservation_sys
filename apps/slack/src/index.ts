@@ -1,5 +1,14 @@
 import { App, type AllMiddlewareArgs, type BlockAction, type ButtonAction, type types } from "@slack/bolt";
-import { ApiError, chat, confirmAction, ensureUser, rejectAction, type PendingItem } from "./apiClient";
+import {
+  ApiError,
+  approveRequest,
+  chat,
+  confirmAction,
+  ensureUser,
+  rejectAction,
+  rejectApproval,
+  type PendingItem,
+} from "./apiClient";
 
 const botToken = process.env.SLACK_BOT_TOKEN;
 const appToken = process.env.SLACK_APP_TOKEN;
@@ -165,9 +174,44 @@ function registerDecision(actionId: string, decide: typeof confirmAction, doneTe
 }
 
 registerDecision(ACTION_CONFIRM, confirmAction, (kind) =>
-  kind === "create" ? "✅ 예약이 신청되었습니다. 승인 대기 상태입니다." : "✅ 예약이 취소되었습니다.",
+  kind === "create" ? "✅ 예약이 신청되었습니다. 관리자 승인을 기다리는 중입니다." : "✅ 예약이 취소되었습니다.",
 );
 registerDecision(ACTION_REJECT, rejectAction, () => "요청을 거절했습니다. 변경된 내용은 없습니다.");
+
+// 관리자의 승인/거절 버튼 처리. 관리자 여부는 api가 검증한다. (action_id는 api의 slackNotifier와 같아야 한다)
+function registerApproval(actionId: string, decide: typeof approveRequest, doneText: string) {
+  app.action<BlockAction<ButtonAction>>(actionId, async ({ ack, body, action, respond, logger }) => {
+    await ack();
+    const approvalId = action.value;
+    if (!approvalId) return;
+
+    const ephemeral = (text: string) => respond({ response_type: "ephemeral", replace_original: false, text });
+    const replace = (text: string) =>
+      respond({ replace_original: true, text, blocks: [{ type: "section", text: { type: "mrkdwn", text } }] });
+
+    try {
+      const result = await decide(approvalId, body.user.id);
+      await replace(
+        `${doneText}\n${escapeMrkdwn(result.summary)}\n신청자: <@${result.requesterSlackId}> / 처리자: <@${body.user.id}>`,
+      );
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) {
+        await ephemeral("관리자만 승인하거나 거절할 수 있습니다.");
+      } else if (e instanceof ApiError && e.status === 404) {
+        await ephemeral("존재하지 않는 승인 요청입니다.");
+      } else if (e instanceof ApiError && e.status === 409) {
+        // 이미 처리되었거나 신청자가 취소한 경우. 버튼을 없애고 사유를 알린다.
+        await replace(`처리하지 못했습니다. ${escapeMrkdwn(e.message)}`);
+      } else {
+        logger.error("승인 버튼 처리 실패", e);
+        await ephemeral("처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+      }
+    }
+  });
+}
+
+registerApproval("approval_approve", approveRequest, "✅ 예약을 승인했습니다.");
+registerApproval("approval_reject", rejectApproval, "❌ 예약을 거절했습니다.");
 
 (async () => {
   await app.start();

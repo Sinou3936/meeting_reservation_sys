@@ -10,6 +10,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "latest",
     "@app/db": "*",
+    "@slack/web-api": "^8",
     "express": "^4",
     "ioredis": "latest",
     "zod": "latest"

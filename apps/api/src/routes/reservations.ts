@@ -8,6 +8,7 @@ import {
   listReservationsSchema,
   listRooms,
 } from "../services/reservationService";
+import { notifyApprovalRequested } from "../services/slackNotifier";
 import { handle } from "./http";
 
 export const reservationsRouter = Router();
@@ -31,7 +32,10 @@ reservationsRouter.post(
   "/reservations",
   handle(async (req, res) => {
     const input = createReservationSchema.parse(req.body);
-    res.status(201).json(await createReservation(input));
+    const reservation = await createReservation(input);
+    // 새 예약이 신청되면 관리자에게 승인 요청을 보낸다 (응답을 기다리지 않는다)
+    void notifyApprovalRequested(reservation.id);
+    res.status(201).json(reservation);
   }),
 );
 
