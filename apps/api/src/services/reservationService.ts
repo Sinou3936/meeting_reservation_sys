@@ -149,10 +149,12 @@ export function cancelReservation(input: CancelReservationInput) {
   return prisma.$transaction(async (tx) => {
     const reservation = await tx.reservation.findUnique({
       where: { id: reservationId },
-      select: { userId: true },
+      select: { userId: true, endsAt: true },
     });
     if (!reservation) throw new ServiceError("NOT_FOUND", "존재하지 않는 예약입니다.");
     if (reservation.userId !== userId) throw new ServiceError("FORBIDDEN", "본인의 예약만 취소할 수 있습니다.");
+    // 끝난 예약은 사용 기록이므로 바꾸지 않는다 (사용 중인 예약은 취소할 수 있다)
+    if (reservation.endsAt.getTime() <= Date.now()) throw new ServiceError("CONFLICT", "이미 끝난 예약은 취소할 수 없습니다.");
 
     // 진행 중인 상태일 때만 갱신해서 동시 취소/노쇼 처리와 겹쳐도 안전하게 한다
     const { count } = await tx.reservation.updateMany({

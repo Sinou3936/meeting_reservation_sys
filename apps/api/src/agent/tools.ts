@@ -52,7 +52,8 @@ export function buildTools(ctx: ToolContext) {
     name: "list_reservations",
     description:
       "예약 현황을 조회한다. 특정 방이나 시간대가 비어 있는지 확인하거나, 사용자 본인의 예약 목록과 예약 ID를 찾을 때 호출한다. " +
-      "상태를 지정하지 않으면 진행 중(PENDING, CONFIRMED)인 예약만 나온다. isMine이 true인 것이 사용자 본인의 예약이다.",
+      "상태를 지정하지 않으면 진행 중(PENDING, CONFIRMED)인 예약만 나온다. isMine이 true인 것이 사용자 본인의 예약이다. " +
+      "from, to, status를 모두 생략하면 아직 끝나지 않은 예약만 나온다. 지난 예약을 물으면 from과 to로 과거 구간을 지정한다.",
     inputSchema: z.object({
       roomId: z.string().optional().describe("회의실 ID (list_rooms로 확인)"),
       from: z.string().optional().describe(`조회 구간 시작. ${ISO_HINT}`),
@@ -62,6 +63,8 @@ export function buildTools(ctx: ToolContext) {
     run: (input) =>
       guard(async () => {
         const query = listReservationsSchema.parse(input);
+        // 조건 없이 조회하면 지난 예약은 뺀다. 지난 예약이 쌓여 조회 상한에 걸리는 것도 막는다.
+        if (!query.from && !query.to && !query.status) query.from = new Date();
         const reservations = await listReservations(query);
         // 다른 사람의 사용자 ID는 노출하지 않고 본인 여부만 알려준다
         return JSON.stringify(
@@ -122,10 +125,10 @@ export function buildTools(ctx: ToolContext) {
       guard(async () => {
         const parsed = cancelReservationSchema.parse({ reservationId: input.reservationId, userId: ctx.userId });
 
-        const mine = await listReservations({ userId: ctx.userId });
+        const mine = await listReservations({ userId: ctx.userId, from: new Date() });
         const reservation = mine.find((r) => r.id === parsed.reservationId);
         if (!reservation) {
-          throw new ServiceError("NOT_FOUND", "본인의 진행 중인 예약 중에 해당 ID가 없습니다.");
+          throw new ServiceError("NOT_FOUND", "본인의 진행 중인 예약 중에 해당 ID가 없습니다. 이미 끝난 예약은 취소할 수 없습니다.");
         }
         const room = (await listRooms()).find((r) => r.id === reservation.roomId);
 
