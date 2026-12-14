@@ -1,3 +1,6 @@
+// 평가 전용 DB를 쓰도록 반드시 첫 번째로 불러온다
+import "./db";
+import { execSync } from "node:child_process";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { prisma } from "@app/db";
@@ -31,7 +34,20 @@ function arg(name: string): string | undefined {
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
 
-// 평가 전용 사용자와 고정 예약(픽스처)을 만든다. 평가 사용자의 예약만 지우고 다시 만든다.
+// 평가용 DB가 없으면 만들고, 마이그레이션과 회의실 시드를 적용한다. 여러 번 실행해도 안전하다.
+function prepareDatabase() {
+  const cwd = join(__dirname, "..", "packages", "db");
+  for (const command of ["npx prisma migrate deploy", "npx prisma db seed"]) {
+    try {
+      execSync(command, { cwd, env: process.env, stdio: "pipe" });
+    } catch (e) {
+      const { stdout, stderr } = e as { stdout?: Buffer; stderr?: Buffer };
+      throw new Error(`평가용 DB 준비 실패 (${command})\n${stdout ?? ""}${stderr ?? ""}`);
+    }
+  }
+}
+
+// 평가 전용 사용자와 고정 예약(픽스처)을 만든다. 평가용 DB의 예약은 모두 지우고 다시 만든다.
 async function setupFixtures() {
   const me = await prisma.user.upsert({
     where: { slackId: "U_EVAL_ME" },
@@ -46,7 +62,7 @@ async function setupFixtures() {
   const rooms = await prisma.room.findMany();
   const roomId = (name: string) => {
     const r = rooms.find((x) => x.name === name);
-    if (!r) throw new Error(`회의실 '${name}'이 없습니다. 시드를 먼저 실행하세요. (npm run seed -w @app/db)`);
+    if (!r) throw new Error(`회의실 '${name}'이 없습니다. packages/db/prisma/seed.ts를 확인하세요.`);
     return r.id;
   };
 
@@ -57,14 +73,11 @@ async function setupFixtures() {
   return me.id;
 }
 
-// 평가 사용자의 예약만 지운다 (승인 요청, 노쇼 기록 포함)
+// 평가용 DB의 예약을 모두 지운다 (승인 요청, 노쇼 기록 포함)
 async function cleanup() {
-  const users = await prisma.user.findMany({ where: { slackId: { in: ["U_EVAL_ME", "U_EVAL_OTHER"] } }, select: { id: true } });
-  const where = { userId: { in: users.map((u) => u.id) } };
-  const ids = (await prisma.reservation.findMany({ where, select: { id: true } })).map((r) => r.id);
-  await prisma.approvalRequest.deleteMany({ where: { reservationId: { in: ids } } });
-  await prisma.noShowLog.deleteMany({ where: { reservationId: { in: ids } } });
-  await prisma.reservation.deleteMany({ where: { id: { in: ids } } });
+  await prisma.approvalRequest.deleteMany();
+  await prisma.noShowLog.deleteMany();
+  await prisma.reservation.deleteMany();
 }
 
 function judge(c: Case, reply: string, pending: Array<{ kind: string; summary: string }>): string[] {
@@ -91,6 +104,7 @@ async function main() {
   const concurrency = Math.max(1, Number(arg("concurrency") ?? 2));
 
   console.log(`평가 시작: ${cases.length}건 (모델 ${process.env.ANTHROPIC_MODEL ?? "기본값"}, 동시 ${concurrency})`);
+  prepareDatabase();
   const userId = await setupFixtures();
 
   const results: Array<{ id: string; message: string; pass: boolean; fails: string[]; reply: string; pending: unknown }> = [];
