@@ -1,7 +1,9 @@
 import express from "express";
+import { reservationsRouter } from "./routes/reservations";
 
 const app = express();
 app.use(express.json());
+app.use(reservationsRouter);
 
 // 상태 확인용 엔드포인트
 app.get("/health", (_req, res) => {
