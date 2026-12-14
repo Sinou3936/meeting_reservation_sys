@@ -1,4 +1,5 @@
 import express from "express";
+import { startNoShowJobs } from "./jobs/noShowQueue";
 import { agentRouter } from "./routes/agent";
 import { approvalsRouter } from "./routes/approvals";
 import { reservationsRouter } from "./routes/reservations";
@@ -19,4 +20,6 @@ app.get("/health", (_req, res) => {
 const port = Number(process.env.API_PORT ?? 4000);
 app.listen(port, () => {
   console.log(`api 서버 실행: http://localhost:${port}`);
+  // Redis나 DB가 준비되지 않아도 API는 동작하도록 실패는 로그만 남긴다
+  startNoShowJobs().catch((e) => console.error("노쇼 작업 시작 실패", e));
 });

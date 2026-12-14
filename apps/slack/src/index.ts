@@ -3,6 +3,7 @@ import {
   ApiError,
   approveRequest,
   chat,
+  checkIn,
   confirmAction,
   ensureUser,
   rejectAction,
@@ -212,6 +213,34 @@ function registerApproval(actionId: string, decide: typeof approveRequest, doneT
 
 registerApproval("approval_approve", approveRequest, "✅ 예약을 승인했습니다.");
 registerApproval("approval_reject", rejectApproval, "❌ 예약을 거절했습니다.");
+
+// 체크인 버튼 처리 (action_id는 api의 slackNotifier와 같아야 한다)
+app.action<BlockAction<ButtonAction>>("check_in", async ({ ack, body, action, respond, logger }) => {
+  await ack();
+  const reservationId = action.value;
+  if (!reservationId) return;
+
+  const replace = (text: string) =>
+    respond({ replace_original: true, text, blocks: [{ type: "section", text: { type: "mrkdwn", text } }] });
+
+  try {
+    const user = await ensureUser(body.user.id);
+    const result = await checkIn(reservationId, user.id);
+    await replace(`✅ 체크인되었습니다.\n${escapeMrkdwn(result.summary)}`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 409) {
+      // 마감이 지났거나 취소된 경우. 버튼을 없애고 사유를 알린다.
+      await replace(`체크인할 수 없습니다. ${escapeMrkdwn(e.message)}`);
+    } else {
+      logger.error("체크인 처리 실패", e);
+      await respond({
+        response_type: "ephemeral",
+        replace_original: false,
+        text: "체크인에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+      });
+    }
+  }
+});
 
 (async () => {
   await app.start();

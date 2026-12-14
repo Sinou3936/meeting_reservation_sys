@@ -45,6 +45,11 @@ export const approveRequest = (approvalId: string, slackId: string) =>
 export const rejectApproval = (approvalId: string, slackId: string) =>
   post<ApprovalResult>(`/approvals/${encodeURIComponent(approvalId)}/reject`, { slackId });
 
+export type CheckInResult = { reservationId: string; summary: string; requesterSlackId: string };
+
+export const checkIn = (reservationId: string, userId: string) =>
+  post<CheckInResult>(`/reservations/${encodeURIComponent(reservationId)}/check-in`, { userId });
+
 // Slack 사용자 ID에 해당하는 DB 사용자를 가져온다 (없으면 api가 생성)
 export const ensureUser = (slackId: string) => post<{ id: string }>("/users/slack", { slackId });
 
