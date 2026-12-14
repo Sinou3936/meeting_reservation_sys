@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ReservationStatus {
+  PENDING   // 승인 대기 (HITL)
+  CONFIRMED
+  CANCELLED
+  NO_SHOW   // 노쇼로 자동 반납
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String        @id @default(cuid())
+  slackId      String        @unique
+  name         String
+  createdAt    DateTime      @default(now())
+  reservations Reservation[]
+}
+
+model Room {
+  id           String        @id @default(cuid())
+  name         String        @unique
+  capacity     Int
+  reservations Reservation[]
+}
+
+model Reservation {
+  id        String            @id @default(cuid())
+  room      Room              @relation(fields: [roomId], references: [id])
+  roomId    String
+  user      User              @relation(fields: [userId], references: [id])
+  userId    String
+  startsAt  DateTime
+  endsAt    DateTime
+  status    ReservationStatus @default(PENDING)
+  checkedIn Boolean           @default(false)
+  createdAt DateTime          @default(now())
+  approval  ApprovalRequest?
+  noShowLog NoShowLog?
+
+  @@index([roomId, startsAt, endsAt])
+}
+
+model ApprovalRequest {
+  id            String         @id @default(cuid())
+  reservation   Reservation    @relation(fields: [reservationId], references: [id])
+  reservationId String         @unique
+  status        ApprovalStatus @default(PENDING)
+  decidedBy     String?
+  decidedAt     DateTime?
+  createdAt     DateTime       @default(now())
+}
+
+model NoShowLog {
+  id            String      @id @default(cuid())
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+  reservationId String      @unique
+  releasedAt    DateTime    @default(now())
+}
